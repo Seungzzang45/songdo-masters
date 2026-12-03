@@ -339,32 +339,40 @@
             try {
                 const res = await fetch('/api/vote/load');
                 const data = await res.json();
+                // 마감일을 정하지 않은 투표는 date 가 비어 있다 — 이것도 진행중으로 본다
+                const pollTime = p => p.date ? new Date(p.date).getTime() : Infinity;
                 const actives = (data.polls || [])
-                    .filter(p => p.status === 'active' && new Date(p.date) >= today)
-                    .sort((a, b) => new Date(a.date) - new Date(b.date));
+                    .filter(p => p.status === 'active' && (!p.date || new Date(p.date) >= today))
+                    .sort((a, b) => pollTime(a) - pollTime(b));
                 if (actives.length) {
                     const p = actives[0];
                     renderHomeVote(p);
                     target = {
-                        title: p.title || `${new Date(p.date).getMonth() + 1}월 정기라운딩`,
-                        date: new Date(p.date),
+                        title: p.title || (p.date ? `${new Date(p.date).getMonth() + 1}월 정기라운딩` : '진행중인 투표'),
+                        date: p.date ? new Date(p.date) : null,
                         isRound: p.type === 'regular',
-                        sub: `${p.course} · ${p.time}`
+                        sub: p.time ? `${p.course} · ${p.time}` : p.course
                     };
                 }
             } catch (e) {}
 
             if (!target) return;
-            const dayDiff = Math.round((target.date - today) / 86400000);
-            const mm = target.date.getMonth() + 1;
-            const dd = target.date.getDate();
             const days = ['일','월','화','수','목','금','토'];
-            // 정규 라운딩이 아닌 투표(이벤트·참석조사)는 '라운딩'으로 부르지 않는다
-            document.getElementById('dday-label').innerText = dayDiff === 0
-                ? (target.isRound ? '오늘 라운딩!' : '오늘 마감!')
-                : `${target.isRound ? '다음 라운딩' : '진행중인 투표'} D-${dayDiff}`;
+            if (!target.date) {
+                // 마감일이 없으면 남은 날짜 대신 진행중이라는 것만 알린다
+                document.getElementById('dday-label').innerText = '진행중인 투표';
+                document.getElementById('dday-sub').innerText = target.sub;
+            } else {
+                const dayDiff = Math.round((target.date - today) / 86400000);
+                const mm = target.date.getMonth() + 1;
+                const dd = target.date.getDate();
+                // 정규 라운딩이 아닌 투표(이벤트·참석조사)는 '라운딩'으로 부르지 않는다
+                document.getElementById('dday-label').innerText = dayDiff === 0
+                    ? (target.isRound ? '오늘 라운딩!' : '오늘 마감!')
+                    : `${target.isRound ? '다음 라운딩' : '진행중인 투표'} D-${dayDiff}`;
+                document.getElementById('dday-sub').innerText = `${mm}/${dd}(${days[target.date.getDay()]}) · ${target.sub}`;
+            }
             document.getElementById('dday-main').innerText = target.title;
-            document.getElementById('dday-sub').innerText = `${mm}/${dd}(${days[target.date.getDay()]}) · ${target.sub}`;
             document.getElementById('dday-card').style.display = 'flex';
         }
 

@@ -200,11 +200,11 @@ function renderPolls() {
         return p.status === 'closed' && p.month.toString() === selectedMonth;
     });
 
-    if (currentTab === 'active') {
-        filtered.sort((a, b) => new Date(a.date) - new Date(b.date));
-    } else {
-        filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
-    }
+    // 마감일을 정하지 않은 투표는 날짜가 비어 있으므로 목록 끝으로 보낸다
+    const pollTime = p => p.date ? new Date(p.date).getTime()
+                                 : (currentTab === 'active' ? Infinity : -Infinity);
+    filtered.sort((a, b) => currentTab === 'active' ? pollTime(a) - pollTime(b)
+                                                    : pollTime(b) - pollTime(a));
 
     if (filtered.length === 0) {
         pollsContainer.innerHTML = `
@@ -284,7 +284,7 @@ async function handleEditPoll(e) {
         if (newTitle) poll.title = newTitle;
     }
     poll.date = document.getElementById('edit-poll-date').value;
-    poll.month = new Date(poll.date).getMonth() + 1;
+    if (poll.date) poll.month = new Date(poll.date).getMonth() + 1;
     poll.time = document.getElementById('edit-poll-time').value;
 
     let course = document.getElementById('edit-poll-course').value;
@@ -377,6 +377,8 @@ function createPollCard(poll) {
     const pendingCount = rosterFor(poll).length - votedCount;
 
     // 그린피·팀수가 없는 모임(송년회 등)은 해당 항목을 빼고 표시한다
+    // 마감일을 정하지 않은 투표(참석조사 등)는 날짜 칸을 아예 비운다
+    const dateMeta = poll.date ? `${formatDateStr(poll.date)}${poll.time ? ' ' + poll.time : ''} &middot; ` : '';
     const feeMeta = isNaN(parseInt(poll.fee)) ? '' : ` &middot; ${parseInt(poll.fee).toLocaleString()}원`;
     const teamsMeta = poll.teams ? ` &middot; ${poll.teams}팀` : '';
 
@@ -443,7 +445,7 @@ function createPollCard(poll) {
                 <span class="expand-toggle">${isExpanded ? '▲' : '▼'}</span>
             </div>
             <div class="poll-summary-bottom">
-                <span class="poll-summary-meta">${formatDateStr(poll.date)} ${poll.time} &middot; ${poll.course}${feeMeta}${teamsMeta}</span>
+                <span class="poll-summary-meta">${dateMeta}${poll.course}${feeMeta}${teamsMeta}</span>
                 <div class="mini-chips-row">${miniChipsHTML}</div>
             </div>
         </div>
