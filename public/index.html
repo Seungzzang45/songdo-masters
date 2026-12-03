@@ -265,6 +265,7 @@
                     target = {
                         title: p.title || `${new Date(p.date).getMonth() + 1}월 정기라운딩`,
                         date: new Date(p.date),
+                        isRound: p.type === 'regular',
                         sub: `${p.course} · ${p.time}`
                     };
                 }
@@ -275,7 +276,10 @@
             const mm = target.date.getMonth() + 1;
             const dd = target.date.getDate();
             const days = ['일','월','화','수','목','금','토'];
-            document.getElementById('dday-label').innerText = dayDiff === 0 ? '오늘 라운딩!' : `다음 라운딩 D-${dayDiff}`;
+            // 정규 라운딩이 아닌 투표(이벤트·참석조사)는 '라운딩'으로 부르지 않는다
+            document.getElementById('dday-label').innerText = dayDiff === 0
+                ? (target.isRound ? '오늘 라운딩!' : '오늘 마감!')
+                : `${target.isRound ? '다음 라운딩' : '진행중인 투표'} D-${dayDiff}`;
             document.getElementById('dday-main').innerText = target.title;
             document.getElementById('dday-sub').innerText = `${mm}/${dd}(${days[target.date.getDay()]}) · ${target.sub}`;
             document.getElementById('dday-card').style.display = 'flex';
