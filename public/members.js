@@ -8,3 +8,9 @@ const MEMBERS = [
 
 // 탈퇴 회원 — 새 투표 대상에서는 빠지지만 이미 투표한 지난 건에는 기록이 그대로 남는다.
 const RETIRED_MEMBERS = ["정우전"];
+
+// 이 투표의 대상 명단 — 현 회원 + 이미 투표한 탈퇴 회원
+function rosterFor(poll) {
+    const votes = (poll && poll.votes) || {};
+    return MEMBERS.concat(RETIRED_MEMBERS.filter(name => votes[name]));
+}

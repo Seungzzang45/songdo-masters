@@ -1,10 +1,5 @@
 // sondo_vote/public/vote.js
-// MEMBERS · RETIRED_MEMBERS 는 /members.js 에 있다 (홈 화면과 공용)
-
-function rosterFor(poll) {
-    const votes = (poll && poll.votes) || {};
-    return MEMBERS.concat(RETIRED_MEMBERS.filter(name => votes[name]));
-}
+// MEMBERS · RETIRED_MEMBERS · rosterFor 는 /members.js 에 있다 (홈 화면과 공용)
 
 let voteData = { polls: [] };
 let isAdmin = false;

@@ -66,6 +66,13 @@
                         cursor: pointer; text-align: center; }
         .homevote-opt.on { background: var(--primary); border-color: var(--primary); color: #fff; }
         .homevote-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 9px; line-height: 1.5; }
+        .homevote-result { margin-top: 12px; padding-top: 11px; border-top: 1px dashed var(--border); display: grid; gap: 10px; }
+        .hv-group-head { font-size: 0.8rem; font-weight: 800; margin-bottom: 3px; }
+        .hv-group-head .hv-n { font-weight: 800; }
+        .hv-yes .hv-group-head { color: var(--primary); }
+        .hv-no .hv-group-head { color: #c0392b; }
+        .hv-none .hv-group-head { color: var(--text-muted); }
+        .hv-group-names { font-size: 0.79rem; color: var(--text-muted); line-height: 1.65; word-break: keep-all; }
 
         .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
         .menu-card { padding: 22px 10px; text-align: center; text-decoration: none; color: var(--text-main); transition: transform 0.1s; }
@@ -139,6 +146,7 @@
             </select>
             <div class="homevote-options" id="homevote-options"></div>
             <div class="homevote-hint" id="homevote-hint"></div>
+            <div class="homevote-result" id="homevote-result"></div>
         </section>
 
         <div class="menu-grid">
@@ -293,8 +301,32 @@
                 MEMBERS.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}${(poll.votes || {})[n] ? ' ✓' : ''}</option>`).join('');
             document.getElementById('homevote-options').innerHTML = (poll.options || [])
                 .map((o, i) => `<button type="button" class="homevote-opt" data-opt="${i}" onclick="homeCast(${i})">${escapeHtml(o)}</button>`).join('');
+            renderHomeResult(poll);
             paintHomeVote();
             document.getElementById('homevote-card').style.display = 'block';
+        }
+
+        // 선택지별 명단 + 미투표자를 투표창 아래에 펼쳐 보여준다
+        function renderHomeResult(poll) {
+            const votes = poll.votes || {};
+            const roster = rosterFor(poll);
+            const picked = (name, opt) => {
+                const v = votes[name];
+                if (!v) return false;
+                return Array.isArray(v.option) ? v.option.includes(opt) : v.option === opt;
+            };
+            const groups = (poll.options || []).map(opt => ({
+                label: opt,
+                cls: opt.includes('탈퇴') || opt.includes('불참') ? 'hv-no' : 'hv-yes',
+                names: roster.filter(n => picked(n, opt))
+            }));
+            groups.push({ label: '미투표', cls: 'hv-none', names: roster.filter(n => !votes[n]) });
+
+            document.getElementById('homevote-result').innerHTML = groups.map(g => `
+                <div class="${g.cls}">
+                    <div class="hv-group-head">${escapeHtml(g.label)} <span class="hv-n">${g.names.length}명</span></div>
+                    <div class="hv-group-names">${g.names.length ? g.names.map(escapeHtml).join(' · ') : '—'}</div>
+                </div>`).join('');
         }
 
         function paintHomeVote() {
