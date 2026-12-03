@@ -53,6 +53,20 @@
         .dday-btn { background: var(--gold); color: #2c2208; font-weight: 800; font-size: 0.95rem;
                     padding: 13px 20px; border-radius: 26px; text-decoration: none; white-space: nowrap; }
 
+        .homevote { padding: 14px 16px; margin-bottom: 14px; }
+        .homevote-title { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+                          font-size: 0.95rem; font-weight: 800; color: var(--primary); margin-bottom: 10px; }
+        .homevote-count { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); white-space: nowrap;
+                          background: rgba(0,103,71,0.08); border-radius: 10px; padding: 3px 9px; }
+        .homevote-select { width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 12px;
+                           font-size: 0.95rem; font-family: inherit; background: #fff; color: var(--text-main); margin-bottom: 10px; }
+        .homevote-options { display: grid; gap: 8px; }
+        .homevote-opt { padding: 13px 12px; border: 1.5px solid var(--border); border-radius: 12px; background: #fff;
+                        font-size: 0.95rem; font-weight: 700; font-family: inherit; color: var(--text-main);
+                        cursor: pointer; text-align: center; }
+        .homevote-opt.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .homevote-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 9px; line-height: 1.5; }
+
         .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
         .menu-card { padding: 22px 10px; text-align: center; text-decoration: none; color: var(--text-main); transition: transform 0.1s; }
         .menu-card:active { transform: scale(0.97); }
@@ -114,6 +128,19 @@
             <a class="dday-btn" href="/vote/">투표하기</a>
         </section>
 
+        <!-- 진행중인 투표 — 홈에서 바로 투표할 수 있게 펼쳐둔다 -->
+        <section id="homevote-card" class="card homevote" style="display:none;">
+            <div class="homevote-title">
+                <span id="homevote-name"></span>
+                <span class="homevote-count" id="homevote-count"></span>
+            </div>
+            <select id="homevote-member" class="homevote-select">
+                <option value="" disabled selected>회원 이름을 선택하세요</option>
+            </select>
+            <div class="homevote-options" id="homevote-options"></div>
+            <div class="homevote-hint" id="homevote-hint"></div>
+        </section>
+
         <div class="menu-grid">
             <a class="card menu-card" href="/vote/">
                 <span class="menu-icon">⛳</span>
@@ -161,6 +188,7 @@
 
     <div id="toast" class="toast">저장되었습니다!</div>
 
+    <script src="/members.js"></script>
     <script>
         let noticeData = { items: [] };
         let isAdmin = false;
@@ -250,6 +278,60 @@
             setTimeout(() => t.classList.remove('show'), 2000);
         }
 
+        // --- 홈에서 바로 하는 투표 ---
+        let activePoll = null;
+
+        function renderHomeVote(poll) {
+            // 복수선택 투표는 화면이 달라서 투표 탭에서 하도록 둔다
+            if (poll.multiSelect) return;
+            activePoll = poll;
+            document.getElementById('homevote-name').innerText = poll.title || '진행중인 투표';
+            document.getElementById('homevote-count').innerText =
+                Object.keys(poll.votes || {}).length + '/' + MEMBERS.length + '명 참여';
+            document.getElementById('homevote-member').innerHTML =
+                '<option value="" disabled selected>회원 이름을 선택하세요</option>' +
+                MEMBERS.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}${(poll.votes || {})[n] ? ' ✓' : ''}</option>`).join('');
+            document.getElementById('homevote-options').innerHTML = (poll.options || [])
+                .map((o, i) => `<button type="button" class="homevote-opt" data-opt="${i}" onclick="homeCast(${i})">${escapeHtml(o)}</button>`).join('');
+            paintHomeVote();
+            document.getElementById('homevote-card').style.display = 'block';
+        }
+
+        function paintHomeVote() {
+            const name = document.getElementById('homevote-member').value;
+            const mine = name ? (activePoll.votes || {})[name] : null;
+            const cur = mine ? (Array.isArray(mine.option) ? mine.option[0] : mine.option) : null;
+            document.querySelectorAll('.homevote-opt').forEach(b => {
+                b.classList.toggle('on', cur !== null && activePoll.options[b.dataset.opt] === cur);
+            });
+            document.getElementById('homevote-hint').innerText = !name
+                ? '이름을 선택한 뒤 항목을 누르면 바로 저장됩니다.'
+                : (cur ? `${name} 님은 '${cur}'(으)로 투표하셨습니다. 바꾸려면 다른 항목을 누르세요.`
+                       : `${name} 님, 항목을 누르면 바로 저장됩니다.`);
+        }
+
+        async function homeCast(idx) {
+            const name = document.getElementById('homevote-member').value;
+            if (!name) { alert('회원 이름을 먼저 선택하세요.'); return; }
+            const option = activePoll.options[idx];
+            try {
+                const res = await fetch('/api/vote/cast', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pollId: activePoll.id, name: name, option: option, reason: '' })
+                });
+                if (!res.ok) throw new Error('fail');
+                if (!activePoll.votes) activePoll.votes = {};
+                activePoll.votes[name] = { option: option, reason: '', timestamp: Date.now() };
+                renderHomeVote(activePoll);
+                document.getElementById('homevote-member').value = name;
+                paintHomeVote();
+                showToast('투표가 저장되었습니다!');
+            } catch (e) {
+                alert('저장에 실패했습니다. 투표 탭에서 다시 시도해 주세요.');
+            }
+        }
+
         async function loadDday() {
             let target = null;
             const today = new Date();
@@ -262,6 +344,7 @@
                     .sort((a, b) => new Date(a.date) - new Date(b.date));
                 if (actives.length) {
                     const p = actives[0];
+                    renderHomeVote(p);
                     target = {
                         title: p.title || `${new Date(p.date).getMonth() + 1}월 정기라운딩`,
                         date: new Date(p.date),
