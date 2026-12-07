@@ -2,3 +2,6 @@ node_modules/
 .claude/
 *.log
 backups/
+
+# 선물 배송 주소 — 개인정보라 저장소에 올리지 않는다
+address_data.json

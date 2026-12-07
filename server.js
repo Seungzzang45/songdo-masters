@@ -17,6 +17,10 @@ const PAIR_FILE      = path.join(DATA_DIR, 'pair_data.json'); // 짝꿍대전 �
 const ALPENSIA_FILE  = path.join(DATA_DIR, 'alpensia.json');  // 8월 알펜시아 1박2일 (차량/숙소 배정)
 const CUP_FILE       = path.join(DATA_DIR, 'cup_data.json');  // 회장기대회 (당일 스코어/추가 상품)
 const GUESS_FILE     = path.join(DATA_DIR, 'guess_data.json'); // 회장기 등수맞추기 이벤트
+const ADDRESS_FILE   = path.join(DATA_DIR, 'address_data.json'); // 선물 배송 주소 (총무만 열람)
+
+// 주소는 개인정보라 전체 열람에 비밀번호를 요구한다. 운영 환경에서는 ADMIN_PASSWORD 로 덮어쓴다.
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '1234';
 
 // 영속 볼륨에 데이터가 없으면 레포에 동봉된 시드 파일을 1회 복사 (기존 데이터 보존)
 if (DATA_DIR !== __dirname) {
@@ -283,6 +287,45 @@ app.post('/api/notice/save', (req, res) => {
         console.error('저장 에러:', e);
         res.status(500).send('저장 실패: ' + e.message);
     }
+});
+
+// --- 선물 배송 주소 API ---
+// 주소 본문은 공개 엔드포인트로 내보내지 않는다. 누가 입력했는지만 공개하고,
+// 전체 목록은 총무 비밀번호를 확인한 뒤에만 내려준다.
+function readAddress() {
+    try {
+        if (fs.existsSync(ADDRESS_FILE)) return JSON.parse(fs.readFileSync(ADDRESS_FILE, 'utf8'));
+    } catch (e) { console.error('address read 실패:', e); }
+    return { items: {} };
+}
+
+// 입력 현황만 — 이름 목록뿐, 주소는 포함하지 않는다
+app.get('/api/address/status', (req, res) => {
+    const data = readAddress();
+    res.json({ done: Object.keys(data.items || {}) });
+});
+
+// 본인 주소 1건 저장 — 항목 단위라 동시에 입력해도 서로 덮어쓰지 않는다
+app.post('/api/address/save', (req, res) => {
+    try {
+        const { name, address } = req.body || {};
+        if (!name || !address || !String(address).trim()) return res.status(400).send('invalid');
+        const data = readAddress();
+        data.items = data.items || {};
+        data.items[name] = { address: String(address).trim().slice(0, 300), timestamp: Date.now() };
+        saveWithBackup(ADDRESS_FILE, data);
+        res.send('success');
+    } catch (e) {
+        console.error('address save 에러:', e);
+        res.status(500).send('error');
+    }
+});
+
+// 전체 주소 열람 — 총무 전용
+app.post('/api/address/list', (req, res) => {
+    const { password } = req.body || {};
+    if (password !== ADMIN_PASSWORD) return res.status(403).send('forbidden');
+    res.json(readAddress());
 });
 
 // --- 회장기 등수맞추기 API ---

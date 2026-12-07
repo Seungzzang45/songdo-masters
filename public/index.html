@@ -66,6 +66,27 @@
                         cursor: pointer; text-align: center; }
         .homevote-opt.on { background: var(--primary); border-color: var(--primary); color: #fff; }
         .homevote-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 9px; line-height: 1.5; }
+        .addr-card { padding: 14px 16px; margin-bottom: 14px; border-left: 4px solid #c0392b; border-radius: 0 16px 16px 0; }
+        .addr-title { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+                      font-size: 0.95rem; font-weight: 800; color: #a5301f; margin-bottom: 10px; }
+        .addr-count { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); white-space: nowrap;
+                      background: rgba(192,57,43,0.08); border-radius: 10px; padding: 3px 9px; }
+        .addr-text { width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 12px;
+                     font-size: 0.95rem; font-family: inherit; color: var(--text-main); resize: vertical; }
+        .addr-save { width: 100%; margin-top: 8px; padding: 13px 12px; border: none; border-radius: 12px;
+                     background: var(--primary); color: #fff; font-size: 0.95rem; font-weight: 800;
+                     font-family: inherit; cursor: pointer; }
+        .addr-done { width: 100%; padding: 13px 12px; border: 1.5px solid var(--primary); border-radius: 12px;
+                     background: rgba(0,103,71,0.08); color: var(--primary); font-size: 0.95rem; font-weight: 800;
+                     font-family: inherit; }
+        .addr-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 9px; line-height: 1.5; }
+        .addr-admin { margin-top: 12px; padding-top: 11px; border-top: 1px dashed var(--border); }
+        .addr-admin-head { font-size: 0.8rem; font-weight: 800; color: #a5301f; margin: 8px 0 5px; }
+        .addr-row { font-size: 0.8rem; line-height: 1.55; padding: 5px 0; border-bottom: 1px dashed var(--border); }
+        .addr-row b { color: var(--text-main); margin-right: 7px; }
+        .addr-row span { color: var(--text-muted); }
+        .addr-row-none { font-size: 0.79rem; color: var(--text-muted); line-height: 1.65; word-break: keep-all; }
+
         .homevote-result { margin-top: 12px; padding-top: 11px; border-top: 1px dashed var(--border); display: grid; gap: 10px; }
         .hv-group-head { font-size: 0.8rem; font-weight: 800; margin-bottom: 3px; }
         .hv-group-head .hv-n { font-weight: 800; }
@@ -124,6 +145,20 @@
                 <button id="notice-add-btn" style="display:none; background:var(--primary); color:#fff; border:none; border-radius:14px; padding:4px 12px; font-size:0.78rem; font-weight:700; cursor:pointer; font-family:inherit;" onclick="openNoticeModal()">+ 작성</button>
             </div>
             <div id="notice-list"><div class="notice-empty">등록된 공지가 없습니다.</div></div>
+        </section>
+
+        <!-- 선물 배송 주소 — 저장 후에는 완료 표시만 보이고, 주소 본문은 총무 모드에서만 열람 -->
+        <section id="addr-card" class="card addr-card">
+            <div class="addr-title">
+                <span>🎁 선물 받으실 주소</span>
+                <span class="addr-count" id="addr-count"></span>
+            </div>
+            <select id="addr-name" class="homevote-select" onchange="paintAddr()">
+                <option value="" disabled selected>회원 이름을 선택하세요</option>
+            </select>
+            <div id="addr-body"></div>
+            <div class="addr-hint" id="addr-hint"></div>
+            <div class="addr-admin" id="addr-admin" style="display:none;"></div>
         </section>
 
         <section id="dday-card" class="dday-card" style="display:none;">
@@ -226,16 +261,17 @@
         }
 
         function toggleAdmin() {
-            if (isAdmin) { isAdmin = false; }
+            if (isAdmin) { isAdmin = false; adminPwd = ''; }
             else {
                 const pwd = prompt('관리자 비밀번호를 입력하세요.');
-                if (pwd === '1234') isAdmin = true;
+                if (pwd === '1234') { isAdmin = true; adminPwd = pwd; }
                 else if (pwd !== null) { alert('비밀번호가 틀렸습니다.'); return; }
                 else return;
             }
             document.getElementById('notice-add-btn').style.display = isAdmin ? 'inline-block' : 'none';
             document.getElementById('admin-btn').innerText = isAdmin ? '🔓' : '🔒';
             renderNotices();
+            renderAddr();
         }
 
         function openNoticeModal() {
@@ -284,6 +320,104 @@
             t.innerText = msg;
             t.classList.add('show');
             setTimeout(() => t.classList.remove('show'), 2000);
+        }
+
+        // --- 선물 배송 주소 ---
+        // 주소 본문은 서버가 총무에게만 내려준다. 여기서는 누가 입력했는지만 받아 쓴다.
+        let addrDone = [];
+        let adminPwd = '';
+
+        async function loadAddress() {
+            try {
+                const res = await fetch('/api/address/status');
+                addrDone = (await res.json()).done || [];
+            } catch (e) { addrDone = []; }
+            renderAddr();
+        }
+
+        function renderAddr() {
+            const sel = document.getElementById('addr-name');
+            const keep = sel.value;
+            sel.innerHTML = '<option value="" disabled selected>회원 이름을 선택하세요</option>' +
+                MEMBERS.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}${addrDone.includes(n) ? ' ✓' : ''}</option>`).join('');
+            if (keep) sel.value = keep;
+            document.getElementById('addr-count').innerText = addrDone.length + '/' + MEMBERS.length + '명 입력';
+            paintAddr();
+            if (isAdmin) loadAddrAdmin();
+            else document.getElementById('addr-admin').style.display = 'none';
+        }
+
+        function paintAddr() {
+            const name = document.getElementById('addr-name').value;
+            const body = document.getElementById('addr-body');
+            const hint = document.getElementById('addr-hint');
+            if (!name) {
+                body.innerHTML = '';
+                hint.innerText = '이름을 선택하면 주소 입력칸이 나옵니다. 입력하신 주소는 다른 회원에게 보이지 않습니다.';
+                return;
+            }
+            if (addrDone.includes(name)) {
+                body.innerHTML = '<button type="button" class="addr-done" disabled>✓ 입력 완료</button>';
+                hint.innerText = name + ' 님은 주소 입력이 끝났습니다. 고치실 일이 있으면 총무에게 말씀해 주세요.';
+                return;
+            }
+            body.innerHTML =
+                '<textarea id="addr-text" class="addr-text" rows="3" placeholder="우편번호를 포함한 전체 주소를 적어주세요"></textarea>' +
+                '<button type="button" class="addr-save" onclick="saveAddr()">저장</button>';
+            hint.innerText = name + ' 님, 받으실 주소를 적고 저장을 눌러주세요.';
+        }
+
+        async function saveAddr() {
+            const name = document.getElementById('addr-name').value;
+            const box = document.getElementById('addr-text');
+            const addr = (box.value || '').trim();
+            if (!name) { alert('이름을 먼저 선택하세요.'); return; }
+            if (addr.length < 5) { alert('받으실 주소를 정확히 입력해 주세요.'); return; }
+            const btn = document.querySelector('.addr-save');
+            btn.innerText = '저장 중...';
+            btn.disabled = true;
+            try {
+                const res = await fetch('/api/address/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: name, address: addr })
+                });
+                if (!res.ok) throw new Error('fail');
+                if (!addrDone.includes(name)) addrDone.push(name);
+                renderAddr();
+                document.getElementById('addr-name').value = name;
+                paintAddr();
+                showToast('주소가 저장되었습니다!');
+            } catch (e) {
+                alert('저장에 실패했습니다. 다시 시도해 주세요.');
+                btn.innerText = '저장';
+                btn.disabled = false;
+            }
+        }
+
+        async function loadAddrAdmin() {
+            const box = document.getElementById('addr-admin');
+            box.style.display = 'block';
+            try {
+                const res = await fetch('/api/address/list', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: adminPwd })
+                });
+                if (!res.ok) throw new Error('fail');
+                const items = (await res.json()).items || {};
+                const done = MEMBERS.filter(n => items[n]);
+                const todo = MEMBERS.filter(n => !items[n]);
+                box.innerHTML =
+                    `<div class="addr-admin-head">총무 전용 · 입력된 주소 ${done.length}건</div>` +
+                    (done.length
+                        ? done.map(n => `<div class="addr-row"><b>${escapeHtml(n)}</b><span>${escapeHtml(items[n].address)}</span></div>`).join('')
+                        : '<div class="addr-row-none">아직 입력된 주소가 없습니다.</div>') +
+                    `<div class="addr-admin-head">미입력 ${todo.length}명</div>` +
+                    `<div class="addr-row-none">${todo.length ? todo.map(escapeHtml).join(' · ') : '—'}</div>`;
+            } catch (e) {
+                box.innerHTML = '<div class="addr-row-none">주소를 불러오지 못했습니다.</div>';
+            }
         }
 
         // --- 홈에서 바로 하는 투표 ---
@@ -409,6 +543,7 @@
         }
 
         loadNotices();
+        loadAddress();
         loadDday();
     </script>
     <script src="/nav.js" data-active="home"></script>
