@@ -356,15 +356,19 @@
                 hint.innerText = '이름을 선택하면 주소 입력칸이 나옵니다. 입력하신 주소는 다른 회원에게 보이지 않습니다.';
                 return;
             }
-            if (addrDone.includes(name)) {
+            // 회원 본인에게는 완료 표시만 — 다만 총무는 잘못 들어온 주소를 고칠 수 있어야 한다
+            if (addrDone.includes(name) && !isAdmin) {
                 body.innerHTML = '<button type="button" class="addr-done" disabled>✓ 입력 완료</button>';
                 hint.innerText = name + ' 님은 주소 입력이 끝났습니다. 고치실 일이 있으면 총무에게 말씀해 주세요.';
                 return;
             }
+            const already = addrDone.includes(name);
             body.innerHTML =
                 '<textarea id="addr-text" class="addr-text" rows="3" placeholder="우편번호를 포함한 전체 주소를 적어주세요"></textarea>' +
-                '<button type="button" class="addr-save" onclick="saveAddr()">저장</button>';
-            hint.innerText = name + ' 님, 받으실 주소를 적고 저장을 눌러주세요.';
+                `<button type="button" class="addr-save" onclick="saveAddr()">${already ? '수정 저장' : '저장'}</button>`;
+            hint.innerText = already
+                ? '총무 모드 — ' + name + ' 님의 주소를 새로 적어 저장하면 기존 주소를 대체합니다.'
+                : name + ' 님, 받으실 주소를 적고 저장을 눌러주세요.';
         }
 
         async function saveAddr() {
