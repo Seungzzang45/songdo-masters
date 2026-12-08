@@ -86,6 +86,9 @@
         .addr-row b { color: var(--text-main); margin-right: 7px; }
         .addr-row span { color: var(--text-muted); }
         .addr-row-none { font-size: 0.79rem; color: var(--text-muted); line-height: 1.65; word-break: keep-all; }
+        .addr-todo { margin-top: 10px; padding: 9px 11px; background: rgba(192, 57, 43, 0.06); border-radius: 10px;
+                     font-size: 0.78rem; line-height: 1.6; color: var(--text-muted); word-break: keep-all; }
+        .addr-todo b { color: #a5301f; font-weight: 800; margin-right: 4px; }
 
         .homevote-result { margin-top: 12px; padding-top: 11px; border-top: 1px dashed var(--border); display: grid; gap: 10px; }
         .hv-group-head { font-size: 0.8rem; font-weight: 800; margin-bottom: 3px; }
@@ -158,6 +161,7 @@
             </select>
             <div id="addr-body"></div>
             <div class="addr-hint" id="addr-hint"></div>
+            <div class="addr-todo" id="addr-todo"></div>
             <div class="addr-admin" id="addr-admin" style="display:none;"></div>
         </section>
 
@@ -326,6 +330,8 @@
         // 주소 본문은 서버가 총무에게만 내려준다. 여기서는 누가 입력했는지만 받아 쓴다.
         let addrDone = [];
         let adminPwd = '';
+        // 선물을 보내주시는 김길용 대표님은 받는 분이 아니라 주소 입력 대상에서 뺀다
+        const ADDR_MEMBERS = MEMBERS.filter(n => n !== '김길용');
 
         async function loadAddress() {
             try {
@@ -339,12 +345,21 @@
             const sel = document.getElementById('addr-name');
             const keep = sel.value;
             sel.innerHTML = '<option value="" disabled selected>회원 이름을 선택하세요</option>' +
-                MEMBERS.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}${addrDone.includes(n) ? ' ✓' : ''}</option>`).join('');
+                ADDR_MEMBERS.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}${addrDone.includes(n) ? ' ✓' : ''}</option>`).join('');
             if (keep) sel.value = keep;
-            document.getElementById('addr-count').innerText = addrDone.length + '/' + MEMBERS.length + '명 입력';
+            document.getElementById('addr-count').innerText = addrDone.length + '/' + ADDR_MEMBERS.length + '명 입력';
+            renderAddrTodo();
             paintAddr();
             if (isAdmin) loadAddrAdmin();
             else document.getElementById('addr-admin').style.display = 'none';
+        }
+
+        // 아직 주소를 안 적으신 분 이름을 모두에게 보여준다 — 주소 본문은 여전히 총무만 본다
+        function renderAddrTodo() {
+            const todo = ADDR_MEMBERS.filter(n => !addrDone.includes(n));
+            document.getElementById('addr-todo').innerHTML = todo.length
+                ? `<b>아직 안 적으신 분 ${todo.length}명</b>${todo.map(escapeHtml).join(' · ')}`
+                : '<b>전원 입력 완료</b>감사합니다!';
         }
 
         function paintAddr() {
@@ -410,8 +425,8 @@
                 });
                 if (!res.ok) throw new Error('fail');
                 const items = (await res.json()).items || {};
-                const done = MEMBERS.filter(n => items[n]);
-                const todo = MEMBERS.filter(n => !items[n]);
+                const done = ADDR_MEMBERS.filter(n => items[n]);
+                const todo = ADDR_MEMBERS.filter(n => !items[n]);
                 box.innerHTML =
                     `<div class="addr-admin-head">총무 전용 · 입력된 주소 ${done.length}건</div>` +
                     (done.length
