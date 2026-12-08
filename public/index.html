@@ -379,11 +379,11 @@
             }
             const already = addrDone.includes(name);
             body.innerHTML =
-                '<textarea id="addr-text" class="addr-text" rows="3" placeholder="우편번호를 포함한 전체 주소를 적어주세요"></textarea>' +
+                '<textarea id="addr-text" class="addr-text" rows="3" placeholder="우편번호를 포함한 전체 주소를 적어주세요&#10;1월 7일에 못 받으시면 → (보류) (2월1일가능) 주소"></textarea>' +
                 `<button type="button" class="addr-save" onclick="saveAddr()">${already ? '수정 저장' : '저장'}</button>`;
             hint.innerText = already
                 ? '총무 모드 — ' + name + ' 님의 주소를 새로 적어 저장하면 기존 주소를 대체합니다.'
-                : name + ' 님, 받으실 주소를 적고 저장을 눌러주세요.';
+                : name + ' 님, 받으실 주소를 적고 저장을 눌러주세요. 1월 7일에 못 받으시면 주소 앞에 (보류) (2월1일가능) 처럼 받으실 날짜를 같이 적어주세요.';
         }
 
         async function saveAddr() {
