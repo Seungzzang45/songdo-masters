@@ -43,6 +43,10 @@
         .notice-date { font-size: 0.72rem; color: var(--text-muted); margin-left: 6px; }
         .notice-empty { font-size: 0.88rem; color: var(--text-muted); padding: 6px 0; }
         .notice-del { background: none; border: none; color: #c0392b; font-size: 0.8rem; cursor: pointer; float: right; }
+        .hv-roll { background: rgba(0,103,71,0.07); border: 1px solid rgba(0,103,71,0.18); border-radius: 10px;
+                   padding: 8px 10px; margin-bottom: 8px; }
+        .hv-roll .hv-group-head { color: var(--primary); font-weight: 800; }
+
         .notice-fold { background: none; border: none; color: var(--text-muted); font-size: 0.8rem; cursor: pointer; float: right; margin-right: 8px; }
         .notice-more { cursor: pointer; }
         .notice-more span { color: var(--gold-dark); font-size: 0.78rem; font-weight: 700; margin-left: 6px; white-space: nowrap; }
@@ -509,7 +513,18 @@
             }));
             groups.push({ label: '미투표', cls: 'hv-none', names: roster.filter(n => !votes[n]) });
 
-            document.getElementById('homevote-result').innerHTML = groups.map(g => `
+            // 여러 선택지를 하나로 묶어 세야 하는 투표가 있다. (예: 스크린골프도 참석 → 신년회 참석에 포함)
+            const roll = poll.rollup;
+            let rollHtml = '';
+            if (roll && Array.isArray(roll.options)) {
+                const labels = roll.options.map(i => (poll.options || [])[i]).filter(Boolean);
+                const names = roster.filter(n => labels.some(o => picked(n, o)));
+                rollHtml = `<div class="hv-roll">
+                    <div class="hv-group-head">${escapeHtml(roll.label)} <span class="hv-n">${names.length}명</span></div>
+                    <div class="hv-group-names">${names.length ? names.map(escapeHtml).join(' · ') : '—'}</div></div>`;
+            }
+
+            document.getElementById('homevote-result').innerHTML = rollHtml + groups.map(g => `
                 <div class="${g.cls}">
                     <div class="hv-group-head">${escapeHtml(g.label)} <span class="hv-n">${g.names.length}명</span></div>
                     <div class="hv-group-names">${g.names.length ? g.names.map(escapeHtml).join(' · ') : '—'}</div>

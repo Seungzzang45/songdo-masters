@@ -246,7 +246,7 @@ app.post('/api/vote/poll-upsert', (req, res) => {
         const data = readVoteData();
         const cur = (data.polls || []).find(x => x.id === p.id);
         if (cur) {
-            ['type', 'title', 'month', 'date', 'course', 'time', 'fee', 'teams', 'options', 'multiSelect', 'status'].forEach(k => {
+            ['type', 'title', 'month', 'date', 'course', 'time', 'fee', 'teams', 'options', 'multiSelect', 'status', 'rollup'].forEach(k => {
                 if (p[k] !== undefined) cur[k] = p[k];
             });
         } else {

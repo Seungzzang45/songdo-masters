@@ -401,6 +401,11 @@ function createPollCard(poll) {
     for (const opt in optionCounts) {
         summaryHTML += `<div class="status-box ${getOptionColorClass(opt)}"><span class="status-num">${optionCounts[opt]}</span>${opt}</div>`;
     }
+    if (poll.rollup && Array.isArray(poll.rollup.options)) {
+        const rollN = poll.rollup.options
+            .reduce((sum, i) => sum + (optionCounts[(poll.options || [])[i]] || 0), 0);
+        summaryHTML = `<div class="status-box status-color-green"><span class="status-num">${rollN}</span>${poll.rollup.label}</div>` + summaryHTML;
+    }
     summaryHTML += `<div class="status-box status-color-muted"><span class="status-num">${pendingCount}</span>미투표</div>`;
 
     // 댓글
