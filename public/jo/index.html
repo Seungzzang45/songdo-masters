@@ -623,8 +623,9 @@
                 }
             });
             playerData = data.playerData;
-            // 저장된 점수로 hdcp 재계산
+            // 저장된 점수로 hdcp 재계산 (총무가 손으로 정한 사람은 그대로 둔다)
             memberList.forEach(name => {
+                if(playerData[name].hdcpFixed) return;
                 let scores = [];
                 for(let m = 3; m <= 11; m++) {
                     let s = playerData[name].scores[m];
@@ -784,6 +785,7 @@
   function updateScore(name, month, val) {
     if(!playerData[name]) return;
     playerData[name].scores[month] = val;
+    if(playerData[name].hdcpFixed) { renderRecordTable(); renderBoard(); return; }
     // 3~11월 입력된 점수 평균 - 72, 반올림
     let scores = [];
     for(let m = 3; m <= 11; m++) {
@@ -799,10 +801,22 @@
   }
 
   function updateHandicap(name, val) {
-    if(playerData[name]) {
-      playerData[name].hdcp = val ? parseInt(val) : 28;
-      renderBoard();
+    if(!playerData[name]) return;
+    if(val) {
+      playerData[name].hdcp = parseInt(val);
+      playerData[name].hdcpFixed = true;      // 다시 열어도 성적 평균으로 덮이지 않는다
+    } else {
+      playerData[name].hdcpFixed = false;     // 비우면 성적에서 다시 계산
+      let scores = [];
+      for(let m = 3; m <= 11; m++) {
+        let sc = playerData[name].scores[m];
+        if(sc !== "" && sc !== null && sc !== undefined) scores.push(parseInt(sc));
+      }
+      playerData[name].hdcp = scores.length
+        ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length - 72) : 28;
     }
+    renderRecordTable();
+    renderBoard();
   }
 
   function renderRecordTable() {
