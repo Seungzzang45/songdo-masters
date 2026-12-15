@@ -567,7 +567,7 @@
                         title: p.title || (p.date ? `${new Date(p.date).getMonth() + 1}월 정기라운딩` : '진행중인 투표'),
                         date: p.date ? new Date(p.date) : null,
                         isRound: p.type === 'regular',
-                        sub: p.time ? `${p.course} · ${p.time}` : p.course
+                        sub: [p.course, p.time].filter(Boolean).join(' · ')   // 장소가 아직 없으면 가운뎃점만 남지 않게
                     };
                 }
             } catch (e) {}
@@ -586,7 +586,8 @@
                 document.getElementById('dday-label').innerText = dayDiff === 0
                     ? (target.isRound ? '오늘 라운딩!' : '오늘 마감!')
                     : `${target.isRound ? '다음 라운딩' : '진행중인 투표'} D-${dayDiff}`;
-                document.getElementById('dday-sub').innerText = `${mm}/${dd}(${days[target.date.getDay()]}) · ${target.sub}`;
+                document.getElementById('dday-sub').innerText =
+                    [`${mm}/${dd}(${days[target.date.getDay()]})`, target.sub].filter(Boolean).join(' · ');
             }
             document.getElementById('dday-main').innerText = target.title;
             document.getElementById('dday-card').style.display = 'flex';
