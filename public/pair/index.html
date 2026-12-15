@@ -98,6 +98,16 @@
         .btn-save { background: var(--primary); color: #fff; }
         .btn-del { background: none; border: none; color: var(--danger); font-size: 0.8rem; font-weight: 700; cursor: pointer; margin-top: 10px; width: 100%; font-family: inherit; }
 
+        .season-tabs { display: flex; gap: 6px; justify-content: center; margin: 0 0 14px; flex-wrap: wrap; }
+        .season-tab { border: 1px solid rgba(201,168,76,0.45); background: rgba(255,255,255,0.06); color: #d8cfae;
+                      border-radius: 20px; padding: 6px 15px; font-size: 0.82rem; font-weight: 700; cursor: pointer; font-family: inherit; }
+        .season-tab.on { background: var(--gold); border-color: var(--gold); color: #2b2206; }
+        .roster-box { margin-top: 14px; }
+        .roster-group { margin-bottom: 12px; }
+        .roster-group h4 { margin: 0 0 6px; font-size: 0.86rem; color: var(--gold); }
+        .roster-band { font-size: 0.82rem; line-height: 1.6; padding: 3px 0; word-break: keep-all; }
+        .roster-band b { color: var(--gold); margin-right: 6px; font-weight: 700; }
+
         .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(120px); background: var(--primary); color: white;
                  padding: 12px 26px; border-radius: 26px; font-weight: 700; transition: transform 0.3s; z-index: 10001; font-size: 0.9rem; }
         .toast.show { transform: translateX(-50%) translateY(0); }
@@ -112,11 +122,14 @@
             <div class="prize-chips" id="prize-chips"></div>
         </header>
 
+        <div class="season-tabs" id="season-tabs"></div>
+
         <div id="brackets-container"><div style="text-align:center; padding:40px; color:#888;">불러오는 중...⏳</div></div>
 
         <div class="rules-box">
             <h3>📜 경기 방식 &amp; 룰</h3>
             <ul id="rules-list" style="margin:0; padding-left:18px;"></ul>
+            <div class="roster-box" id="roster-box"></div>
         </div>
     </div>
 
@@ -140,17 +153,41 @@
     <div id="toast" class="toast">저장되었습니다!</div>
 
     <script>
-        let pairData = null;
+        let fileData = null;   // 파일 전체 { seasons: [...], active }
+        let pairData = null;   // 지금 보고 있는 시즌 (fileData.seasons 안의 객체를 그대로 참조)
         let isAdmin = false;
         let editing = null; // { b: bracketIdx, r: roundIdx, m: matchIdx|-1(신규) }
 
         async function loadData() {
+            let raw = null;
             try {
                 const res = await fetch('/api/pair/load');
-                pairData = await res.json();
-            } catch (e) { pairData = null; }
-            if (!pairData || !pairData.brackets) pairData = { title: '짝꿍대전', subtitle: '', brackets: [], rules: [] };
+                raw = await res.json();
+            } catch (e) { raw = null; }
+
+            if (raw && Array.isArray(raw.seasons) && raw.seasons.length) {
+                fileData = raw;
+            } else if (raw && raw.brackets) {
+                // 시즌 개념이 없던 시절 데이터 — 2026 한 시즌으로 감싸 그대로 보여준다
+                fileData = { seasons: [Object.assign({ key: '2026', tab: '2026 · 시즌 1' }, raw)], active: '2026' };
+            } else {
+                fileData = { seasons: [{ key: '-', tab: '시즌', title: '짝꿍대전', subtitle: '', brackets: [], rules: [] }], active: '-' };
+            }
+            pickSeason(fileData.active);
+        }
+
+        function pickSeason(key) {
+            const found = fileData.seasons.find(s => s.key === key);
+            pairData = found || fileData.seasons[0];
+            fileData.active = pairData.key;
             renderAll();
+        }
+
+        function renderSeasonTabs() {
+            const box = document.getElementById('season-tabs');
+            box.innerHTML = fileData.seasons.length < 2 ? '' : fileData.seasons.map(s =>
+                `<button class="season-tab ${s.key === pairData.key ? 'on' : ''}" onclick="pickSeason('${esc(s.key)}')">${esc(s.tab || s.key)}</button>`
+            ).join('');
         }
 
         async function saveData() {
@@ -158,7 +195,7 @@
                 const res = await fetch('/api/pair/save', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(pairData)
+                    body: JSON.stringify(fileData)
                 });
                 if ((await res.text()) === 'success') { showToast('저장되었습니다!'); return true; }
             } catch (e) {}
@@ -177,10 +214,21 @@
         }
 
         function renderAll() {
+            renderSeasonTabs();
             document.getElementById('pair-subtitle').innerText = pairData.subtitle || '';
-            const chips = ['<span class="chip green">👑 천국조 우승 50만</span>', '<span class="chip gold">🔥 지옥조 우승 30만</span>', '<span class="chip green">🎲 다음 대진은 추첨</span>'];
-            document.getElementById('prize-chips').innerHTML = chips.join('');
+            const chips = pairData.chips || [
+                { cls: 'green', text: '👑 천국조 우승 50만' },
+                { cls: 'gold',  text: '🔥 지옥조 우승 30만' },
+                { cls: 'green', text: '🎲 다음 대진은 추첨' }
+            ];
+            document.getElementById('prize-chips').innerHTML =
+                chips.map(c => `<span class="chip ${esc(c.cls)}">${esc(c.text)}</span>`).join('');
             document.getElementById('rules-list').innerHTML = (pairData.rules || []).map(r => `<li>${esc(r)}</li>`).join('');
+            document.getElementById('roster-box').innerHTML = (pairData.rosters || []).map(g =>
+                `<div class="roster-group"><h4>${esc(g.name)}</h4>` +
+                g.bands.map(b => `<div class="roster-band"><b>${esc(b.label)}</b>${esc(b.players)}</div>`).join('') +
+                `</div>`
+            ).join('');
 
             const cont = document.getElementById('brackets-container');
             cont.innerHTML = '';
