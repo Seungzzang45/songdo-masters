@@ -43,6 +43,9 @@
         .notice-date { font-size: 0.72rem; color: var(--text-muted); margin-left: 6px; }
         .notice-empty { font-size: 0.88rem; color: var(--text-muted); padding: 6px 0; }
         .notice-del { background: none; border: none; color: #c0392b; font-size: 0.8rem; cursor: pointer; float: right; }
+        .notice-fold { background: none; border: none; color: var(--text-muted); font-size: 0.8rem; cursor: pointer; float: right; margin-right: 8px; }
+        .notice-more { cursor: pointer; }
+        .notice-more span { color: var(--gold-dark); font-size: 0.78rem; font-weight: 700; margin-left: 6px; white-space: nowrap; }
 
         .dday-card { background: var(--primary); color: #fff; border-radius: 16px; padding: 16px 18px; margin-bottom: 14px;
                      display: flex; justify-content: space-between; align-items: center; gap: 10px;
@@ -239,6 +242,7 @@
     <script>
         let noticeData = { items: [] };
         let isAdmin = false;
+        const openNotices = new Set();   // 회원이 지금 펼쳐 둔 공지
 
         async function loadNotices() {
             try {
@@ -255,9 +259,31 @@
                 list.innerHTML = '<div class="notice-empty">등록된 공지가 없습니다.</div>';
                 return;
             }
-            list.innerHTML = noticeData.items.map(n =>
-                `<div class="notice-item">${isAdmin ? `<button class="notice-del" onclick="deleteNotice(${n.id})">삭제</button>` : ''}${escapeHtml(n.text)}<span class="notice-date">${n.date}</span></div>`
-            ).join('');
+            list.innerHTML = noticeData.items.map(n => {
+                const folded = n.collapsed && !openNotices.has(n.id);
+                const body = folded
+                    ? `<span class="notice-more" onclick="expandNotice(${n.id})">${escapeHtml(n.text.split('\n')[0])}<span>⋯ 펼쳐 보기</span></span>`
+                    : escapeHtml(n.text);
+                const buttons = isAdmin
+                    ? `<button class="notice-del" onclick="deleteNotice(${n.id})">삭제</button>` +
+                      `<button class="notice-fold" onclick="toggleFold(${n.id})">${n.collapsed ? '펴기' : '접기'}</button>`
+                    : '';
+                return `<div class="notice-item">${buttons}${body}<span class="notice-date">${n.date}</span></div>`;
+            }).join('');
+        }
+
+        // 회원이 펼친 상태는 이 화면에서만 유지한다. 접힘 자체는 총무가 정한다.
+        function expandNotice(id) {
+            openNotices.add(id);
+            renderNotices();
+        }
+
+        async function toggleFold(id) {
+            const n = noticeData.items.find(x => x.id === id);
+            if (!n) return;
+            n.collapsed = !n.collapsed;
+            openNotices.delete(id);
+            await persistNotices();
         }
 
         function escapeHtml(s) {
